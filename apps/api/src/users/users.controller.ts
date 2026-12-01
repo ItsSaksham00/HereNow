@@ -13,7 +13,7 @@ export class UsersController {
     const { data: existingProfile, error: readError } = await this.db.client.from('profiles').select('*').eq('id', request.userId).maybeSingle();
     this.db.check(readError);
     if (existingProfile) return this.me(request);
-    const displayName = request.displayName.trim().slice(0, 60) || request.email.split('@')[0] || 'HereNow member';
+    const displayName = (request.displayName.trim() || request.email.split('@')[0] || 'HereNow member').slice(0, 60);
     const { error } = await this.db.client
       .from('profiles')
       .upsert({ id: request.userId, display_name: displayName }, { onConflict: 'id', ignoreDuplicates: true });
@@ -30,7 +30,7 @@ export class UsersController {
       .select('id', { count: 'exact', head: true }).eq('creator_id', request.userId);
     this.db.check(countError);
     return {
-      ...(data || { id: request.userId, display_name: request.email.split('@')[0] || 'HereNow member', push_enabled: false }),
+      ...(data || { id: request.userId, display_name: (request.email.split('@')[0] || 'HereNow member').slice(0, 60), push_enabled: false }),
       email: request.email,
       postCount: count || 0,
     };

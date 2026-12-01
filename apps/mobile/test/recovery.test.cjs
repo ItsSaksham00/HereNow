@@ -121,4 +121,3 @@ test('login and registration still call the existing Supabase APIs and Forgot Pa
   h.find('Field', p => p.label === 'Display name').onChangeText(' Alex ');
   await h.find('Btn', p => p.label === 'Create account').onPress(); assert.equal(calls[1][0], 'signup'); assert.equal(calls[1][1].options.data.display_name, 'Alex');
 });
-

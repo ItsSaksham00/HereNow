@@ -69,4 +69,3 @@ describe('U4 - NearbyQuery: discovery input validation', () => {
     t.diagnostic(JSON.stringify({ id: 'U4-03', actual: errors[0].constraints.max, expected: 'radius must not be greater than 50' }));
   });
 });
-
