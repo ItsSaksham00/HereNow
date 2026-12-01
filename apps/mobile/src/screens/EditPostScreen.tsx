@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Image, KeyboardAvoidingView, Platform, Text, View } from 'react-native';
+import { Image, KeyboardAvoidingView, Platform, Pressable, Text, View } from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import MapView, { Marker } from 'react-native-maps';
 import { api, Post } from '../lib/api';
@@ -14,6 +14,7 @@ const categories = ['Food', 'Sports', 'Music', 'Outdoors', 'Social', 'Other'].ma
 export function EditPostScreen({ id, onBack, onSaved }: { id: string; onBack: () => void; onSaved: (id: string) => void }) {
   const [post, setPost] = useState<Post | null>(null);
   const [form, setForm] = useState({ title: '', description: '', category: '', placeName: '' });
+  const [requiresPayment, setRequiresPayment] = useState(false);
   const [location, setLocation] = useState<Center | null>(null);
   const [activityAt, setActivityAt] = useState<Date | null>(null);
   const [picker, setPicker] = useState<'date' | 'time' | null>(null);
@@ -42,6 +43,7 @@ export function EditPostScreen({ id, onBack, onSaved }: { id: string; onBack: ()
         if (!saved.isOwn) throw new Error('Only the creator can edit this activity.');
         if (saved.status === 'ANALYZING') throw new Error('Wait for photo analysis before editing this activity.');
         setPost(saved);
+        setRequiresPayment(saved.requires_payment ?? false);
         setForm({ title: saved.title || '', description: saved.description || '', category: saved.category || '', placeName: saved.place_name });
         setLocation({ latitude: saved.latitude, longitude: saved.longitude, name: saved.place_name });
         setActivityAt(new Date(saved.activity_at || saved.published_at || saved.created_at));
@@ -99,7 +101,7 @@ export function EditPostScreen({ id, onBack, onSaved }: { id: string; onBack: ()
       await api<Post>(`/posts/${id}`, { method: 'PATCH', body: {
         title: form.title.trim(), description: form.description.trim(), category: form.category,
         placeName: form.placeName.trim(), latitude: location.latitude, longitude: location.longitude,
-        activityAt: activityAt.toISOString(),
+        activityAt: activityAt.toISOString(), requiresPayment,
       } });
       if (mounted.current) onSaved(id);
     } catch (error: any) {
@@ -120,6 +122,19 @@ export function EditPostScreen({ id, onBack, onSaved }: { id: string; onBack: ()
           <Field label="Activity title" value={form.title} maxLength={100} editable={!busy} onChangeText={title => setForm(current => ({ ...current, title }))} />
           <Field label="Description" value={form.description} multiline maxLength={1000} editable={!busy} onChangeText={description => setForm(current => ({ ...current, description }))} />
           <Select label="Category" value={form.category} options={categories} disabled={busy} onSelect={category => setForm(current => ({ ...current, category }))} />
+          <Text style={{ color: C.ink, fontWeight: '700', marginTop: 12 }}>Activity cost</Text>
+          <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', gap: 18, marginVertical: 10 }}>
+            {[false, true].map(paid => (
+              <Pressable key={String(paid)} accessibilityRole="radio"
+                accessibilityLabel={paid ? 'Paid (payment required)' : 'Free'}
+                accessibilityState={{ checked: requiresPayment === paid, disabled: busy }}
+                disabled={busy} onPress={() => setRequiresPayment(paid)}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 6 }}>
+                <Text style={{ color: C.green, fontSize: 18 }}>{requiresPayment === paid ? '●' : '○'}</Text>
+                <Text style={{ color: C.ink, fontSize: 13 }}>{paid ? 'Paid (payment required)' : 'Free'}</Text>
+              </Pressable>
+            ))}
+          </View>
           <Text style={{ color: C.ink, fontWeight: '700', marginTop: 18 }}>Activity location</Text>
           <LocationSearch selected={location} disabled={busy} onSelect={selectLocation} />
           <Btn label={action === 'gps' ? 'Finding location…' : 'My location'} secondary disabled={busy} onPress={useLocation} />

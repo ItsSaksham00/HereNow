@@ -42,6 +42,7 @@ export type Post = {
   place_name: string;
   status: string;
   activity_at: string | null;
+  requires_payment: boolean;
   created_at: string;
   published_at: string | null;
   expires_at: string | null;

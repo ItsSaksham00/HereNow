@@ -186,3 +186,13 @@ test('deleted activity links show an error and a 404 refresh clears any previous
   const staleLink = screen(detailFile, 'PostDetailScreen', { id: initialPost.id, onBack() {} }, api);
   staleLink.render(); await tick(); assert.equal(staleLink.find('ErrorText').message, 'Activity not found');
 });
+
+// Shows a subtle cost label for paid, free, and older activity responses.
+test('Post Details displays the saved cost and defaults legacy activities to Free', async () => {
+  for (const value of [undefined, false, true]) {
+    const row = { ...initialPost, ...(value === undefined ? {} : { requires_payment: value }) };
+    const h = screen(detailFile, 'PostDetailScreen', { id: row.id, onBack() {} }, async path => path.startsWith('/comments') ? { comments: [], total: 0 } : row);
+    h.render(); await tick();
+    assert.equal(h.find('LabelChip', p => p.text === (value ? 'Paid' : 'Free')).text, value ? 'Paid' : 'Free');
+  }
+});

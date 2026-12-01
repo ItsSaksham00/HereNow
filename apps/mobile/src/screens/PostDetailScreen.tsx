@@ -169,8 +169,9 @@ export function PostDetailScreen({ id, onBack, onEdit }: { id: string; onBack: (
                 style={{ marginTop: 20, width: '100%', height: 225, borderRadius: 22 }}
               />
             ) : null}
-            <View style={{ alignSelf: 'flex-start', marginTop: 20 }}>
+            <View style={{ alignSelf: 'flex-start', flexDirection: 'row', gap: 8, marginTop: 20 }}>
               <LabelChip text={post.category || post.status} />
+              <LabelChip text={post.requires_payment ? 'Paid' : 'Free'} />
             </View>
             <Title>
               {post.title || 'AI analysis in progress'}

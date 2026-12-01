@@ -54,6 +54,11 @@ export class NearbyQuery {
 }
 
 export class EditPostDto {
+  @ValidateIf((_object, value) => value !== undefined)
+  @Transform(({ value }) => value === 'true' ? true : value === 'false' ? false : value)
+  @IsBoolean()
+  requiresPayment?: boolean;
+
   @Type(() => Number)
   @IsNumber()
   @Min(-90)

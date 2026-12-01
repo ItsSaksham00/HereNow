@@ -120,3 +120,20 @@ test('successful token verification replaces any supplied user identity', async 
   assert.equal(await guard.canActivate({ switchToHttp: () => ({ getRequest: () => request }) }), true);
   assert.equal(request.userId, 'viewer');
 });
+
+// Keeps the cost consistent through real controller/service detail, nearby, and My Posts paths.
+test('activity responses preserve paid flags and treat legacy rows as free', async () => {
+  const { PostsController } = require('../dist/posts/posts.controller');
+  for (const value of [undefined, false, true]) {
+    const row = { ...post, ...(value === undefined ? {} : { requires_payment: value }) };
+    for (const operation of ['detail', 'nearby', 'mine']) {
+      const db = database([{ data: operation === 'detail' ? row : [row] }, { data: [] }, { data: [] }, { data: [] }]);
+      const controller = new PostsController(new PostsService(db));
+      let result;
+      if (operation === 'detail') result = await controller.one({ userId: 'owner' }, row.id);
+      if (operation === 'nearby') result = (await controller.nearby({ userId: 'owner' }, query))[0];
+      if (operation === 'mine') result = (await controller.mine({ userId: 'owner' }, { filter: 'all', offset: 0, limit: 20 }))[0];
+      assert.equal(result.requires_payment, value ?? false);
+    }
+  }
+});

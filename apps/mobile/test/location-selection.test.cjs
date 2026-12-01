@@ -40,7 +40,7 @@ function harness(file, name, props, extra = {}, time = clock(), append = '') {
   const imports = {
     react: React,
     'react-native': { ...controls, Platform: { OS: 'ios' }, Keyboard: { dismiss() {} }, Linking: {}, StyleSheet: { create: x => x }, useWindowDimensions: () => ({ width: 400, height: 800 }), Alert: { alert(_title, _body, buttons) { buttons[1].onPress(); } } },
-    '../components/ui': Object.fromEntries(['Btn', 'ErrorText', 'Layout', 'Loading', 'Muted', 'Select', 'Title', 'IconButton', 'LabelChip'].map(x => [x, x])),
+    '../components/ui': Object.fromEntries(['Btn', 'Field', 'ErrorText', 'Layout', 'Loading', 'Muted', 'Select', 'Title', 'IconButton', 'LabelChip'].map(x => [x, x])),
     './ui': { ErrorText: 'ErrorText', Muted: 'Muted', styles: {} },
     '../theme/theme': { C: {} },
     ...extra,
@@ -200,4 +200,60 @@ test('Create selects and confirms autocomplete coordinates without a map tap or 
   assert.equal(confirm.disabled, false); confirm.onPress();
   assert.equal(h.find('Btn', p => p.label === 'Change location').disabled, false);
   assert.equal(discovery.latitude, 41); assert.equal(discovery.name, 'Discovery area');
+});
+
+// Checks the default free choice and sends either selection with the real publish handler.
+test('Create sends free by default and paid only when selected', async () => {
+  for (const paid of [false, true]) {
+    let uploaded, opened;
+    const h = harness('apps/mobile/src/screens/CreatePostScreen.tsx', 'CreatePostScreen', { center: place, onPosted: id => { opened = id; } }, {
+      expo: { uuid: { v4: () => 'request' } },
+      'expo-image-picker': {
+        requestMediaLibraryPermissionsAsync: async () => ({ granted: true }),
+        launchImageLibraryAsync: async () => ({ canceled: false, assets: [{ uri: 'file:///study.jpg' }] }),
+        UIImagePickerPreferredAssetRepresentationMode: { Compatible: 'compatible' },
+      },
+      '@react-native-community/datetimepicker': {},
+      'react-native-maps': { __esModule: true, default: 'MapView', Marker: 'Marker' },
+      './LocationScreen': {},
+      '../components/LocationSearch': { LocationSearch: 'LocationSearch', LocationCredits: 'LocationCredits' },
+      '../lib/api': { photoForm: () => new FormData(), api: async (_path, options) => { uploaded = options.form; return { id: 'post-1' }; } },
+    });
+    assert.equal(h.find('Pressable', p => p.accessibilityLabel === 'Free').accessibilityState.checked, true);
+    if (paid) h.find('Pressable', p => p.accessibilityLabel === 'Paid (payment required)').onPress();
+    h.find('Btn', p => p.label === 'Gallery').onPress();
+    await tick();
+    h.find('Field', p => p.label === 'Title').onChangeText('Study Group');
+    h.find('Field', p => p.label === 'Description').onChangeText('Study together');
+    h.find('Select', p => p.label === 'Category').onSelect('Social');
+    h.find('Btn', p => p.label === 'Choose a place').onPress();
+    h.find('LocationSearch').onSelect(place);
+    h.find('Btn', p => p.label === 'Use this location').onPress();
+    await h.find('Btn', p => p.label === 'Publish post →').onPress();
+    assert.equal(h.find('ErrorText').message, null);
+    assert.equal(uploaded.get('requiresPayment'), String(paid));
+    assert.equal(opened, 'post-1');
+  }
+});
+
+// Checks the paid marker badge while leaving free and legacy markers without custom content.
+test('Map shows a dollar badge only for paid activities and keeps callout navigation', async () => {
+  let opened;
+  const rows = [
+    { id: 'paid', title: 'Paid activity', requires_payment: true },
+    { id: 'free', title: 'Free activity', requires_payment: false },
+    { id: 'legacy', title: 'Legacy activity' },
+  ].map(row => ({ ...row, latitude: 41, longitude: -80, place_name: 'Library' }));
+  const h = harness(mapFile, 'MapScreen', { center: place, radius: 5, category: 'All', time: 'now', search: '', onPost: id => { opened = id; } }, {
+    'react-native-maps': { __esModule: true, default: 'MapView', Circle: 'Circle', Marker: 'Marker' },
+    './LocationScreen': {}, '../components/LocationSearch': { LocationSearch: 'LocationSearch' },
+    '../lib/api': { activityFilters: [], nearbyUrl: () => '/nearby', api: async () => rows },
+  });
+  h.render(); await tick();
+  const marker = h.find('Marker', p => p.title === 'Paid activity');
+  assert.equal(marker.children[0].props.accessibilityLabel, 'Paid activity');
+  assert.equal(marker.children[0].props.children[0].props.children[0], '$');
+  assert.equal(h.find('Marker', p => p.title === 'Free activity').children[0], null);
+  assert.equal(h.find('Marker', p => p.title === 'Legacy activity').children[0], null);
+  marker.onCalloutPress(); assert.equal(opened, 'paid');
 });

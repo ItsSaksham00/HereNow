@@ -199,3 +199,19 @@ test('editing an unpublished draft keeps it unpublished, while explicit expired 
     else { assert.equal(changes.status, 'PUBLISHED'); assert.ok(new Date(changes.expires_at) > new Date(start)); }
   }
 });
+
+// Allows an owner to change cost without changing expiration, and preserves omitted values.
+test('cost edits save free or paid while older edit requests keep the saved flag', async () => {
+  for (const value of [undefined, true, false]) {
+    const row = { ...activity, requires_payment: true };
+    const db = database([{ data: row }, { data: { id: row.id } }]);
+    const body = await validate(EditPostDto, { ...details, ...(value === undefined ? {} : { requiresPayment: value }) });
+    await new PostsController(service(db)).update(actor, row.id, body);
+    const changes = db.calls[1].steps.find(step => step[0] === 'update')[1];
+    if (value === undefined) assert.equal('requires_payment' in changes, false);
+    else assert.equal(changes.requires_payment, value);
+    assert.equal('expires_at' in changes, false);
+  }
+  const db = database([{ data: activity }]);
+  await assert.rejects(service(db).update('visitor', activity.id, { ...details, requiresPayment: true }), error => error.getStatus() === 403);
+});

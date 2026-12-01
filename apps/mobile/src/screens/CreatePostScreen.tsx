@@ -16,6 +16,7 @@ const categories = ['Food', 'Sports', 'Music', 'Outdoors', 'Social', 'Other'].ma
 export function CreatePostScreen({ center, onPosted }: { center: Center; onPosted: (id: string) => void }) {
   const [photo, setPhoto] = useState<ImagePicker.ImagePickerAsset | null>(null);
   const [form, setForm] = useState({ title: '', description: '', category: '', placeName: '', labels: '' });
+  const [requiresPayment, setRequiresPayment] = useState(false);
   const [location, setLocation] = useState<Center | null>(null);
   const [confirmed, setConfirmed] = useState(false);
   const [locationOpen, setLocationOpen] = useState(false);
@@ -143,6 +144,7 @@ export function CreatePostScreen({ center, onPosted }: { center: Center; onPoste
         data.append('title', form.title.trim());
         data.append('description', form.description.trim());
         data.append('category', form.category);
+        data.append('requiresPayment', String(requiresPayment));
         data.append('placeName', form.placeName.trim());
         data.append('latitude', String(location.latitude));
         data.append('longitude', String(location.longitude));
@@ -215,6 +217,19 @@ export function CreatePostScreen({ center, onPosted }: { center: Center; onPoste
           disabled={locked}
           onSelect={category => setForm(current => ({ ...current, category }))}
         />
+        <Text style={{ color: C.ink, fontWeight: '700', marginTop: 12 }}>Activity cost</Text>
+        <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', gap: 18, marginVertical: 10 }}>
+          {[false, true].map(paid => (
+            <Pressable key={String(paid)} accessibilityRole="radio"
+              accessibilityLabel={paid ? 'Paid (payment required)' : 'Free'}
+              accessibilityState={{ checked: requiresPayment === paid, disabled: locked }}
+              disabled={locked} onPress={() => setRequiresPayment(paid)}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 6 }}>
+              <Text style={{ color: C.green, fontSize: 18 }}>{requiresPayment === paid ? '●' : '○'}</Text>
+              <Text style={{ color: C.ink, fontSize: 13 }}>{paid ? 'Paid (payment required)' : 'Free'}</Text>
+            </Pressable>
+          ))}
+        </View>
         <Text style={{ color: C.ink, fontWeight: '700', marginTop: 12 }}>Location</Text>
         {confirmed && !locationOpen ? <Muted style={{ marginTop: 8 }}>📍 {form.placeName}</Muted> : null}
         {confirmed && !locationOpen && location?.source === 'geoapify' ? <LocationCredits /> : null}

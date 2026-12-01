@@ -36,6 +36,7 @@ export class PostsService {
       }
       return {
         ...post,
+        requires_payment: post.requires_payment ?? false,
         imageUrl,
         creatorName: creatorNames.get(post.creator_id) || 'HereNow member',
         interested: interestByPost.get(post.id)?.interested || false,
@@ -135,6 +136,7 @@ export class PostsService {
           category: body.category,
           labels: body.labels || [],
           activity_at: body.activityAt,
+          requires_payment: body.requiresPayment ?? false,
           status: 'READY'
         })
         .select('*')
@@ -409,6 +411,7 @@ export class PostsService {
       title: body.title.trim(), description: body.description.trim(), category: body.category,
       place_name: body.placeName.trim(), latitude: body.latitude, longitude: body.longitude,
       activity_at: body.activityAt,
+      ...(body.requiresPayment === undefined ? {} : { requires_payment: body.requiresPayment }),
     };
     const timeChanged = new Date(body.activityAt).getTime() !== new Date(post.activity_at).getTime();
     if (timeChanged) {

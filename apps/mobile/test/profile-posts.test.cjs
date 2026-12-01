@@ -229,3 +229,23 @@ test('pagination advances past duplicate pages rather than fetching the same off
   assert.ok(pages[1].includes('offset=20')); assert.ok(pages[2].includes('offset=40'));
   assert.match(h.text(), /Final activity/); assert.throws(() => h.find('Btn', p => p.label === 'Load more posts'));
 });
+
+// Loads the saved cost, handles legacy free posts, and changes the value in both directions.
+test('Edit keeps the saved cost and lets the owner switch between paid and free', async () => {
+  for (const initial of [undefined, false, true]) {
+    let body;
+    const row = { ...post, ...(initial === undefined ? {} : { requires_payment: initial }) };
+    const h = screen(editFile, 'EditPostScreen', { id: post.id, onSaved() {}, onBack() {} }, {
+      '../lib/api': apiImport(async (_path, options) => { if (!options) return row; body = options.body; return row; }),
+    });
+    h.render(); await tick();
+    assert.equal(h.find('Pressable', p => p.accessibilityLabel === 'Free').accessibilityState.checked, !initial);
+    await h.find('Btn', p => p.label === 'Save changes').onPress();
+    assert.equal(body.requiresPayment, initial ?? false);
+    const next = !initial;
+    h.find('Pressable', p => p.accessibilityLabel === (next ? 'Paid (payment required)' : 'Free')).onPress();
+    await h.find('Btn', p => p.label === 'Save changes').onPress();
+    assert.equal(body.requiresPayment, next);
+    assert.equal(body.activityAt, row.activity_at);
+  }
+});

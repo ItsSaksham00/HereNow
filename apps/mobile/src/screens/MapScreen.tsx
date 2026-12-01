@@ -148,7 +148,12 @@ export function MapScreen({ center, onCenterChange, category, time, onTimeChange
               description={post.place_name}
               onPress={event => event.stopPropagation()}
               onCalloutPress={() => onPost(post.id)}
-            />
+            >
+              {post.requires_payment ? <View accessibilityLabel="Paid activity"
+                style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: C.green, borderWidth: 2, borderColor: C.lime, alignItems: 'center', justifyContent: 'center' }}>
+                <Text style={{ color: C.lime, fontSize: 18, fontWeight: '700' }}>$</Text>
+              </View> : null}
+            </Marker>
           ))}
         </MapView>
       </View>
