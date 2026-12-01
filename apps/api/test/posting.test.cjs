@@ -345,3 +345,28 @@ test('retry IDs cannot access another owner’s post or bypass concurrent insert
   await assert.rejects(postsService(database([{ data: null }, { error: { code: '23505', message: 'duplicate' } }])).create('owner', { ...details, requestId }, jpeg), error => error.getStatus() === 409);
   assert.ok((await validate(plainToInstance(CreatePostDto, { ...details, requestId: 'not-a-uuid' }))).length > 0);
 });
+
+// Accepts real booleans and the two multipart strings without coercing invalid values.
+test('activity cost validates free and paid input and rejects invalid values', async () => {
+  const { ValidationPipe } = require('@nestjs/common');
+  const pipe = new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true });
+  for (const value of [false, true, 'false', 'true']) {
+    const body = await pipe.transform({ ...details, requiresPayment: value }, { type: 'body', metatype: CreatePostDto });
+    assert.equal(body.requiresPayment, value === true || value === 'true');
+  }
+  for (const value of [null, '', 'yes', '0', 0, 1, [], {}]) {
+    await assert.rejects(pipe.transform({ ...details, requiresPayment: value }, { type: 'body', metatype: CreatePostDto }), error => error.getStatus() === 400);
+  }
+});
+
+// Saves paid selections while keeping old clients' new activities free by default.
+test('creating an activity writes its paid flag or defaults it to free', async () => {
+  for (const value of [undefined, false, true]) {
+    const row = { ...post, requires_payment: value ?? false };
+    const db = database([{ data: row }, {}, { data: row }, { data: { id: 'media-1' } }, {}, { data: { ...row, status: 'PUBLISHED' } }]);
+    const body = { ...details, ...(value === undefined ? {} : { requiresPayment: value }) };
+    const result = await postsService(db).create('owner', body, jpeg);
+    assert.equal(db.calls[0].steps.find(step => step[0] === 'insert')[1].requires_payment, value ?? false);
+    assert.equal(result.requires_payment, value ?? false);
+  }
+});
